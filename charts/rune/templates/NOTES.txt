@@ -1,0 +1,11 @@
+rune is listening in-cluster on port {{ .Values.service.port }}.
+
+Metrics:   http://{{ include "rune.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}/metrics
+Health:    /healthz
+Readiness: /readyz
+
+Credentials come from Secret "{{ required "secret.existingSecret is required" .Values.secret.existingSecret }}".
+
+Port-forward for a local scrape:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "rune.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}

@@ -6,6 +6,7 @@ gofumpt = "0.12.0"
 "go:golang.org/x/tools/cmd/goimports" = "v0.54.0"
 node = "24"
 cocogitto = "7.0.0"
+helm = "4.2.4"
 
 [env]
 IMAGE_NAME = "ghcr.io/avanier/rune"
@@ -36,6 +37,10 @@ goimports -w -local github.com/avanier/rune .
 [tasks.lint]
 description = "Run golangci-lint"
 run = "golangci-lint run"
+
+[tasks."chart-lint"]
+description = "Lint the Helm chart (same values as helmlint)"
+run = "helm lint -f charts/rune/values.yaml -f charts/rune/linter_values.yaml charts/rune"
 
 [tasks."pre-commit"]
 description = "Run pre-commit on all files"

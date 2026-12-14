@@ -38,8 +38,7 @@ environment > JSON > defaults**.
 | `log_format`           | `RUNE_LOG_FORMAT`           | `json`                       |
 | `config`               | `RUNE_CONFIG`               | (empty = no file)            |
 
-See [config.example.json](config.example.json) and
-[deploy/configmap.example.yaml](deploy/configmap.example.yaml).
+See [config.example.json](config.example.json).
 
 ```bash
 export RUNE_TARGET_URL=https://unleashed.example.local
@@ -47,6 +46,24 @@ export RUNE_TARGET_USERNAME=admin
 export RUNE_TARGET_PASSWORD=secret
 ./bin/rune # --config /etc/rune/config.json
 ```
+
+## Helm
+
+The chart under [charts/rune](charts/rune) deploys a single replica with a
+ConfigMap for non-secret settings. Create a Secret with Unleashed credentials,
+then install:
+
+```bash
+kubectl create secret generic rune \
+  --from-literal=username=admin \
+  --from-literal=password=secret
+
+helm install rune ./charts/rune \
+  --set config.url=https://unleashed.example.local \
+  --set secret.existingSecret=rune
+```
+
+Optional VictoriaMetrics scrape: `--set metrics.vmServiceScrape.enabled=true`.
 
 ## Metrics
 

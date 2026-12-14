@@ -1,0 +1,20 @@
+{{- if .Values.metrics.vmServiceScrape.enabled }}
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: {{ include "rune.fullname" . }}
+  labels:
+    {{- include "rune.labels" . | nindent 4 }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      {{- include "rune.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.metrics.vmServiceScrape.interval }}
+      scrapeTimeout: {{ .Values.metrics.vmServiceScrape.scrapeTimeout }}
+{{- end }}

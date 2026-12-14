@@ -15,11 +15,11 @@ generate_mono_repository_global_tag = true
 generate_mono_repository_package_tags = false
 
 scopes = [
+  "chart",
   "ci",
   "cmd",
   "collector",
   "config",
-  "deploy",
   "deps",
   "docker",
   "docs",

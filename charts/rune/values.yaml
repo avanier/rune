@@ -1,0 +1,101 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/avanier/rune
+  pullPolicy: IfNotPresent
+  # Defaults to Chart.appVersion when empty.
+  tag: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65532
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Non-secret exporter settings written into the ConfigMap as config.json.
+# Username and password come from secret.existingSecret via the environment.
+config:
+  listenAddress: ":8080"
+  # Required: Unleashed controller base URL.
+  url: ""
+  # If you have real certs pushed on your old controller, all the power to you.
+  tlsInsecure: true
+  scrapeInterval: "5m"
+  scrapeTimeout: "2m"
+  collectors:
+    - system
+    - ap
+    - radio
+    - vap
+    - client
+  expectedVersion: "200.15.6.212.27"
+  allowOtherVersions: false
+  logLevel: info
+  logFormat: json
+
+# Credentials Secret (not created by this chart).
+secret:
+  # Required: name of an existing Secret with Unleashed credentials.
+  existingSecret: ""
+  usernameKey: username
+  passwordKey: password # pragma: allowlist secret
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+
+# Process does not listen until login and firmware check finish (up to scrapeTimeout each).
+startupProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  failureThreshold: 30
+  periodSeconds: 10
+
+# /readyz stays 503 until the first successful poll.
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  failureThreshold: 18
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  failureThreshold: 18
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+metrics:
+  vmServiceScrape:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

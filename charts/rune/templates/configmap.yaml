@@ -1,0 +1,22 @@
+{{- $url := required "config.url is required" .Values.config.url -}}
+{{- $cfg := dict
+  "listen_address" .Values.config.listenAddress
+  "target" (dict "url" $url)
+  "tls_insecure" .Values.config.tlsInsecure
+  "scrape_interval" .Values.config.scrapeInterval
+  "scrape_timeout" .Values.config.scrapeTimeout
+  "collectors" .Values.config.collectors
+  "expected_version" .Values.config.expectedVersion
+  "allow_other_versions" .Values.config.allowOtherVersions
+  "log_level" .Values.config.logLevel
+  "log_format" .Values.config.logFormat
+-}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rune.fullname" . }}
+  labels:
+    {{- include "rune.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {{- $cfg | toPrettyJson | nindent 4 }}

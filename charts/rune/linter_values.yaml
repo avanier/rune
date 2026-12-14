@@ -1,0 +1,10 @@
+# Values used only by helm lint / helmlint (not for installs).
+config:
+  url: https://unleashed.example.local
+
+secret:
+  existingSecret: rune # pragma: allowlist secret
+
+metrics:
+  vmServiceScrape:
+    enabled: true

@@ -8,7 +8,7 @@ mise install
 ```
 
 Tools pinned in `mise.toml`: Go, golangci-lint, gofumpt, goimports, pre-commit,
-cocogitto, node.
+cocogitto, Helm, node.
 
 ## Pre-commit
 
@@ -34,17 +34,18 @@ mise run run
 
 ## Quality gates
 
-| Task   | Command          |
-| ------ | ---------------- |
-| Test   | `mise run test`  |
-| Vet    | `mise run vet`   |
-| Lint   | `mise run lint`  |
-| Format | `mise run fmt`   |
-| Build  | `mise run build` |
-| Tidy   | `mise run tidy`  |
+| Task       | Command               |
+| ---------- | --------------------- |
+| Test       | `mise run test`       |
+| Vet        | `mise run vet`        |
+| Lint       | `mise run lint`       |
+| Chart lint | `mise run chart-lint` |
+| Format     | `mise run fmt`        |
+| Build      | `mise run build`      |
+| Tidy       | `mise run tidy`       |
 
-CI (`.github/workflows/ci.yml`) runs **pre-commit** (PRs), **test**, and
-**vet**.
+CI (`.github/workflows/ci.yml`) runs **pre-commit** (PRs), **chart-lint**,
+**test**, and **vet**.
 
 ## Release notes (for maintainers)
 

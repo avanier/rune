@@ -2,7 +2,7 @@ bin/
 .git/
 .gitignore
 *.md
-deploy/
+charts/
 .idea/
 .vscode/
 *.swp
