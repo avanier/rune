@@ -1,0 +1,104 @@
+package collector
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	vmmetrics "github.com/VictoriaMetrics/metrics"
+
+	"github.com/avanier/rune/internal/config"
+	"github.com/avanier/rune/internal/unleashed"
+)
+
+// API is the Unleashed data source used by collectors.
+type API interface {
+	GetSystem(ctx context.Context) (unleashed.System, error)
+	GetAPStats(ctx context.Context) ([]unleashed.AP, error)
+	GetVAPStats(ctx context.Context) ([]unleashed.VAP, error)
+	GetClientStats(ctx context.Context) ([]unleashed.Station, error)
+}
+
+// Collect builds a fresh metrics set for the enabled collectors.
+func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, error) {
+	set := vmmetrics.NewSet()
+	needAP := cfg.HasCollector("ap") || cfg.HasCollector("radio")
+
+	var (
+		sys     unleashed.System
+		aps     []unleashed.AP
+		vaps    []unleashed.VAP
+		clients []unleashed.Station
+		err     error
+	)
+
+	if cfg.HasCollector("system") {
+		sys, err = api.GetSystem(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("system: %w", err)
+		}
+		collectSystem(set, sys)
+	}
+
+	if needAP {
+		aps, err = api.GetAPStats(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("ap: %w", err)
+		}
+		if cfg.HasCollector("ap") {
+			collectAPs(set, aps)
+		}
+		if cfg.HasCollector("radio") {
+			collectRadios(set, aps)
+		}
+	}
+
+	if cfg.HasCollector("vap") {
+		vaps, err = api.GetVAPStats(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("vap: %w", err)
+		}
+		collectVAPs(set, vaps)
+	}
+
+	if cfg.HasCollector("client") {
+		clients, err = api.GetClientStats(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("client: %w", err)
+		}
+		collectClients(set, clients)
+	}
+
+	return set, nil
+}
+
+func escapeLabel(v string) string {
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
+	return r.Replace(v)
+}
+
+func gauge(set *vmmetrics.Set, name string) *vmmetrics.Gauge {
+	return set.NewGauge(name, nil)
+}
+
+func counter(set *vmmetrics.Set, name string) *vmmetrics.Counter {
+	return set.NewCounter(name)
+}
+
+func setFloat(set *vmmetrics.Set, name string, raw string) {
+	if v, ok := unleashed.ParseFloat(raw); ok {
+		gauge(set, name).Set(v)
+	}
+}
+
+func setBool(set *vmmetrics.Set, name string, raw string) {
+	if v, ok := unleashed.ParseBoolish(raw); ok {
+		gauge(set, name).Set(v)
+	}
+}
+
+func setCounter(set *vmmetrics.Set, name string, raw string) {
+	if v, ok := unleashed.ParseFloat(raw); ok {
+		counter(set, name).Set(uint64(v))
+	}
+}

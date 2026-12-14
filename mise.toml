@@ -1,0 +1,40 @@
+[tools]
+go = "1.27.5"
+pre-commit = "4.7.0"
+golangci-lint = "2.16.0"
+gofumpt = "0.12.0"
+"go:golang.org/x/tools/cmd/goimports" = "v0.54.0"
+node = "24"
+
+[tasks.build]
+description = "Build the rune binary"
+run = "go build -o bin/rune ./cmd/rune"
+
+[tasks.test]
+description = "Run unit tests"
+run = "go test ./..."
+
+[tasks.vet]
+description = "Run go vet"
+run = "go vet ./..."
+
+[tasks.fmt]
+description = "Format Go sources (gofumpt + goimports)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+gofumpt -w .
+goimports -w -local github.com/avanier/rune .
+"""
+
+[tasks.lint]
+description = "Run golangci-lint"
+run = "golangci-lint run"
+
+[tasks.tidy]
+description = "Tidy Go modules"
+run = "go mod tidy"
+
+[tasks.run]
+description = "Run rune locally"
+run = "go run ./cmd/rune"

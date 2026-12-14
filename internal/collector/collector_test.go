@@ -1,0 +1,120 @@
+package collector
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/avanier/rune/internal/config"
+	"github.com/avanier/rune/internal/unleashed"
+)
+
+type fakeAPI struct {
+	sys     unleashed.System
+	aps     []unleashed.AP
+	vaps    []unleashed.VAP
+	clients []unleashed.Station
+}
+
+func (f fakeAPI) GetSystem(context.Context) (unleashed.System, error) {
+	return f.sys, nil
+}
+func (f fakeAPI) GetAPStats(context.Context) ([]unleashed.AP, error) { return f.aps, nil }
+func (f fakeAPI) GetVAPStats(context.Context) ([]unleashed.VAP, error) {
+	return f.vaps, nil
+}
+
+func (f fakeAPI) GetClientStats(context.Context) ([]unleashed.Station, error) {
+	return f.clients, nil
+}
+
+func sampleAPI() fakeAPI {
+	return fakeAPI{
+		sys: unleashed.System{
+			Identity: unleashed.Identity{Name: "Lab"},
+			Sysinfo: unleashed.Sysinfo{
+				Version: "200.15.6.212.27", Model: "Unleashed", Serial: "S1",
+				Uptime: "100", MemTotal: "1000", MemFree: "400",
+				CPUBusy: "2", CPUTotal: "10", MaxAP: "25", MaxConnectAP: "3",
+			},
+		},
+		aps: []unleashed.AP{{
+			MAC: "8c:7a:15:3e:21:d0", DevName: "AnR650", Model: "r650", State: "1",
+			NumSta: "2", CPUUtil: "15", MemAvail: "50", MemTotal: "100",
+			LanStatsRxByte: "1000", Radios: []unleashed.Radio{{
+				RadioID: "0", RadioType: "ng", Channel: "6", Enabled: "1",
+				TotalRxBytes: "10",
+			}},
+		}},
+		vaps: []unleashed.VAP{{
+			BSSID: "8c:7a:15:3e:21:d8", SSID: "MyWiFi", AP: "8c:7a:15:3e:21:d0",
+			VapUp: "1", NumSta: "2", RxBytes: "200",
+		}},
+		clients: []unleashed.Station{{
+			MAC: "f0:1d:ab:ad:d0:0d", AP: "8c:7a:15:3e:21:d0", SSID: "MyWiFi",
+			VLAN: "6", ReceivedSignalStrength: "-50", TotalRxBytes: "1234",
+		}},
+	}
+}
+
+func render(t *testing.T, cfg config.Config, api API) string {
+	t.Helper()
+	set, err := Collect(context.Background(), cfg, api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	set.WritePrometheus(&b)
+	return b.String()
+}
+
+func TestCollectAll(t *testing.T) {
+	cfg := config.Config{Collectors: config.DefaultCollectors}
+	out := render(t, cfg, sampleAPI())
+	for _, want := range []string{
+		"ruckus_system_info{",
+		"ruckus_system_cpu_ratio",
+		"ruckus_ap_up{",
+		"ruckus_ap_radio_channel{",
+		"ruckus_vap_up{",
+		"ruckus_client_rssi_dbm{",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestCollectorsSelective(t *testing.T) {
+	cfg := config.Config{Collectors: []string{"system"}}
+	out := render(t, cfg, sampleAPI())
+	if !strings.Contains(out, "ruckus_system_info{") {
+		t.Fatal("expected system metrics")
+	}
+	for _, ban := range []string{"ruckus_ap_up{", "ruckus_ap_radio_", "ruckus_vap_", "ruckus_client_"} {
+		if strings.Contains(out, ban) {
+			t.Fatalf("did not expect %q", ban)
+		}
+	}
+}
+
+func TestRadioWithoutAPCollector(t *testing.T) {
+	cfg := config.Config{Collectors: []string{"radio"}}
+	out := render(t, cfg, sampleAPI())
+	if !strings.Contains(out, "ruckus_ap_radio_channel{") {
+		t.Fatal("expected radio metrics")
+	}
+	if strings.Contains(out, "ruckus_ap_up{") {
+		t.Fatal("did not expect ap collector metrics")
+	}
+}
+
+func TestSkipsNA(t *testing.T) {
+	api := sampleAPI()
+	api.aps[0].CPUUtil = "N/A"
+	cfg := config.Config{Collectors: []string{"ap"}}
+	out := render(t, cfg, api)
+	if strings.Contains(out, "ruckus_ap_cpu_ratio") {
+		t.Fatalf("N/A cpu should be skipped:\n%s", out)
+	}
+}
