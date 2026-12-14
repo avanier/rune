@@ -1,0 +1,11 @@
+bin/
+.git/
+.gitignore
+*.md
+deploy/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+coverage.out
+*.test

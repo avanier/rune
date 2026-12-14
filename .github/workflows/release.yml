@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v4
+
+      - name: Test
+        run: mise run test
+
+      - name: Vet
+        run: mise run vet
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: jdx/mise-action@v4
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check for releasable commits
+        id: check
+        run: |
+          set -euo pipefail
+          # Monorepo dry-run may print package lines then the global tag; take the last line.
+          # Path-filtered commits that match no package produce "No conventional commits...".
+          if OUTPUT="$(cog bump --dry-run --auto 2>/dev/null)"; then
+            if printf '%s\n' "${OUTPUT}" | grep -q 'No conventional commits found'; then
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              echo "No releasable commits for versioned paths"
+            else
+              VERSION="$(printf '%s\n' "${OUTPUT}" | tail -n1)"
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+              echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+              echo "Next version: ${VERSION}"
+            fi
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "No releasable conventional commits since last tag"
+          fi
+
+      - name: Bump version
+        if: steps.check.outputs.should_release == 'true'
+        run: cog bump --auto --skip-ci
+
+      - name: Publish release
+        id: publish
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          case "${VERSION}" in
+            v*) TAG="${VERSION}" ;;
+            *) TAG="v${VERSION}" ;;
+          esac
+
+          git push origin HEAD
+          git push origin "${TAG}"
+
+          NOTES="$(cog changelog --at "${TAG}" -t full_hash)"
+          gh release create "${TAG}" --title "${TAG}" --notes "${NOTES}"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: release
+    if: needs.release.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - uses: jdx/mise-action@v4
+
+      - name: Install podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman qemu-user-static
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION_TAG="${TAG#v}"
+          MAJOR_MINOR="$(printf '%s\n' "${VERSION_TAG}" | cut -d. -f1-2)"
+
+          # IMAGE_TAG must be set before `mise run` (mise.toml only defaults it).
+          export IMAGE_TAG="${VERSION_TAG}"
+          export VERSION="${TAG}"
+          export REVISION="$(git rev-parse HEAD)"
+          export BUILDTIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          mise run image
+
+          podman tag "${IMAGE_NAME}:${IMAGE_TAG}" "${IMAGE_NAME}:${MAJOR_MINOR}"
+          podman tag "${IMAGE_NAME}:${IMAGE_TAG}" "${IMAGE_NAME}:latest"
+
+          for t in "${VERSION_TAG}" "${MAJOR_MINOR}" latest; do
+            podman manifest push --all --format oci \
+              "${IMAGE_NAME}:${t}" "docker://${IMAGE_NAME}:${t}"
+            echo "Pushed ${IMAGE_NAME}:${t}"
+          done

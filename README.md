@@ -13,6 +13,9 @@ mise install
 mise run build
 ```
 
+See [DEVELOPMENT.md](DEVELOPMENT.md) for pre-commit, quality gates, and release
+notes.
+
 ## Configuration
 
 Configuration can be provided via a JSON configmap, the `RUNE_*` environment
@@ -53,6 +56,8 @@ export RUNE_TARGET_PASSWORD=secret
 - `rune_scrape_duration_seconds`
 - `rune_scrape_errors_total`
 - `rune_last_success_timestamp_seconds`
+- `rune_build_info{version,revision,goversion}` — constant `1` (Prometheus
+  build-info convention)
 
 Plus process metrics (`process_*`, `go_*`).
 

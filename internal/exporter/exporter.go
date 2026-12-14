@@ -2,8 +2,11 @@ package exporter
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
+	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,6 +17,12 @@ import (
 	"github.com/avanier/rune/internal/collector"
 	"github.com/avanier/rune/internal/config"
 )
+
+// BuildInfo is binary metadata exposed as rune_build_info.
+type BuildInfo struct {
+	Version  string
+	Revision string
+}
 
 // Exporter polls Unleashed and exposes Prometheus metrics.
 type Exporter struct {
@@ -29,10 +38,17 @@ type Exporter struct {
 	scrapeSeconds *vmmetrics.Histogram
 	scrapeErrors  *vmmetrics.Counter
 	lastSuccess   *vmmetrics.Gauge
+	buildInfo     *vmmetrics.Gauge
 }
 
 // New creates an exporter. Call Run to start polling.
-func New(cfg config.Config, api collector.API, logger zerolog.Logger) *Exporter {
+func New(cfg config.Config, api collector.API, logger zerolog.Logger, build BuildInfo) *Exporter {
+	if build.Version == "" {
+		build.Version = "dev"
+	}
+	if build.Revision == "" {
+		build.Revision = "unknown"
+	}
 	e := &Exporter{
 		cfg:           cfg,
 		api:           api,
@@ -42,9 +58,21 @@ func New(cfg config.Config, api collector.API, logger zerolog.Logger) *Exporter 
 		scrapeSeconds: vmmetrics.NewHistogram(`rune_scrape_duration_seconds`),
 		scrapeErrors:  vmmetrics.NewCounter(`rune_scrape_errors_total`),
 		lastSuccess:   vmmetrics.NewGauge(`rune_last_success_timestamp_seconds`, nil),
+		buildInfo: vmmetrics.NewGauge(fmt.Sprintf(
+			`rune_build_info{version="%s",revision="%s",goversion="%s"}`,
+			escapeLabel(build.Version),
+			escapeLabel(build.Revision),
+			escapeLabel(runtime.Version()),
+		), nil),
 	}
 	e.up.Set(0)
+	e.buildInfo.Set(1)
 	return e
+}
+
+func escapeLabel(v string) string {
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
+	return r.Replace(v)
 }
 
 // Ready reports whether at least one successful poll has completed.

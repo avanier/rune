@@ -1,0 +1,59 @@
+#:schema https://docs.cocogitto.io/cog-schema.json
+
+tag_prefix = "v"
+from_latest_tag = true
+ignore_merge_commits = true
+ignore_fixup_commits = true
+branch_whitelist = ["main"]
+skip_ci = "[skip ci]"
+# Release notes come from `cog changelog` at publish time; do not commit CHANGELOG.md.
+disable_changelog = true
+
+# Path filtering requires a monorepo package so docs-only / CI-only commits
+# do not tag. Keep package tags off so we only publish global v* tags.
+generate_mono_repository_global_tag = true
+generate_mono_repository_package_tags = false
+
+scopes = [
+  "ci",
+  "cmd",
+  "collector",
+  "config",
+  "deploy",
+  "deps",
+  "docker",
+  "docs",
+  "exporter",
+  "httpapi",
+  "logging",
+  "mise",
+  "pre-commit",
+  "release",
+  "unleashed",
+  "version",
+]
+
+[commit_types]
+chore = { omit_from_changelog = true }
+ci = { omit_from_changelog = true }
+test = { omit_from_changelog = true }
+style = { omit_from_changelog = true }
+
+# Used by `cog changelog` for GitHub release notes (not written on bump).
+[changelog]
+template = "remote"
+remote = "github.com"
+owner = "avanier"
+repository = "rune"
+
+# App code and image/release tooling drive versioning.
+[monorepo.packages.rune]
+path = "."
+include = [
+  "cmd/**",
+  "internal/**",
+  "Dockerfile",
+  "mise.toml",
+  ".github/workflows/release.yml",
+]
+public_api = true

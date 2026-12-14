@@ -5,6 +5,12 @@ golangci-lint = "2.16.0"
 gofumpt = "0.12.0"
 "go:golang.org/x/tools/cmd/goimports" = "v0.54.0"
 node = "24"
+cocogitto = "7.0.0"
+
+[env]
+IMAGE_NAME = "ghcr.io/avanier/rune"
+# linux/amd64 (x86_64), linux/arm64 (aarch64)
+PLATFORMS = "linux/amd64,linux/arm64"
 
 [tasks.build]
 description = "Build the rune binary"
@@ -31,6 +37,10 @@ goimports -w -local github.com/avanier/rune .
 description = "Run golangci-lint"
 run = "golangci-lint run"
 
+[tasks."pre-commit"]
+description = "Run pre-commit on all files"
+run = "pre-commit run --all-files"
+
 [tasks.tidy]
 description = "Tidy Go modules"
 run = "go mod tidy"
@@ -38,3 +48,53 @@ run = "go mod tidy"
 [tasks.run]
 description = "Run rune locally"
 run = "go run ./cmd/rune"
+
+[tasks.image]
+description = "Build a multi-arch OCI manifest with podman (local)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+IMAGE_TAG="${IMAGE_TAG:-latest}"
+IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+VERSION="${VERSION:-${IMAGE_TAG}}"
+REVISION="${REVISION:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+BUILDTIME="${BUILDTIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+
+# Replace any existing local manifest list with the same name.
+podman manifest exists "${IMAGE}" 2>/dev/null && podman manifest rm "${IMAGE}" || true
+podman image exists "${IMAGE}" 2>/dev/null && podman rmi -f "${IMAGE}" || true
+
+podman build \
+  --jobs=4 \
+  --platform "${PLATFORMS}" \
+  --manifest "${IMAGE}" \
+  --build-arg "VERSION=${VERSION}" \
+  --build-arg "REVISION=${REVISION}" \
+  --build-arg "BUILDTIME=${BUILDTIME}" \
+  --annotation "org.opencontainers.image.source=https://github.com/avanier/rune" \
+  --annotation "org.opencontainers.image.description=Ruckus Unleashed AJAX Prometheus exporter" \
+  .
+echo "Built OCI manifest: ${IMAGE}"
+podman manifest inspect "${IMAGE}"
+"""
+
+[tasks."image-push"]
+description = "Push multi-arch OCI manifest to GHCR (docker://)"
+depends = ["image"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+IMAGE_TAG="${IMAGE_TAG:-latest}"
+IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+# OCI index → GHCR. --all pushes every arch under the manifest list.
+podman manifest push --all --format oci "${IMAGE}" "docker://${IMAGE}"
+echo "Pushed ${IMAGE}"
+"""
+
+[tasks.docker]
+description = "Alias for image (podman multi-arch OCI manifest)"
+run = "mise run image"
+
+[tasks.release]
+description = "Dry-run next version via cocogitto (no tag/commit)"
+run = "cog bump --dry-run --auto"

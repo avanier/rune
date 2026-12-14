@@ -1,0 +1,76 @@
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-shebang-scripts-are-executable
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.4.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args:
+          - --force-scope
+          - --scopes
+          - ci,cmd,collector,config,deploy,deps,docker,docs,exporter,httpapi,logging,mise,pre-commit,release,unleashed,version
+          - --verbose
+
+  - repo: local
+    hooks:
+      - id: prettier-markdown
+        name: prettier markdown
+        entry: npx --yes prettier@3.9.6 --write --prose-wrap always --print-width 80
+        language: system
+        types: [markdown]
+
+      - id: gofumpt
+        name: gofumpt
+        entry: mise exec -- gofumpt -w
+        language: system
+        types: [go]
+
+      - id: goimports
+        name: goimports
+        entry: >-
+          mise exec -- goimports -w
+          -local github.com/avanier/rune
+        language: system
+        types: [go]
+
+      - id: golangci-lint
+        name: golangci-lint
+        entry: mise exec -- golangci-lint run
+        language: system
+        types: [go]
+        pass_filenames: false
+
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: bash -ec 'mise exec -- go mod tidy && git diff --exit-code -- go.mod go.sum'
+        language: system
+        files: (^go\.(mod|sum)$|\.go$)
+        pass_filenames: false

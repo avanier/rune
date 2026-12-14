@@ -35,7 +35,10 @@ func TestReadyAndMetrics(t *testing.T) {
 		ScrapeInterval: time.Hour,
 		ScrapeTimeout:  5 * time.Second,
 	}
-	exp := New(cfg, fakeAPI{}, zerolog.Nop())
+	exp := New(cfg, fakeAPI{}, zerolog.Nop(), BuildInfo{
+		Version:  "1.2.3",
+		Revision: "abc",
+	})
 	if exp.Ready() {
 		t.Fatal("ready before poll")
 	}
@@ -60,6 +63,7 @@ func TestReadyAndMetrics(t *testing.T) {
 		"rune_scrape_duration_seconds",
 		"rune_scrape_errors_total",
 		"rune_last_success_timestamp_seconds",
+		`rune_build_info{version="1.2.3",revision="abc",goversion="`,
 		"ruckus_system_info{",
 	} {
 		if !strings.Contains(out, want) {

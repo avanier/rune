@@ -15,7 +15,7 @@ import (
 func TestHealthzAndReadyz(t *testing.T) {
 	exp := exporter.New(config.Config{
 		Collectors: []string{"system"},
-	}, nil, zerolog.Nop())
+	}, nil, zerolog.Nop(), exporter.BuildInfo{})
 	api := New(exp, zerolog.Nop())
 
 	rec := httptest.NewRecorder()

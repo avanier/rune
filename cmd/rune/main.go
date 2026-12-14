@@ -20,8 +20,11 @@ import (
 	"github.com/avanier/rune/internal/unleashed"
 )
 
-// Set at link time via -ldflags "-X main.version=...".
-var version = "dev"
+// Set at link time via -ldflags "-X main.version=..." / "-X main.revision=...".
+var (
+	version  = "dev"
+	revision = "unknown"
+)
 
 func main() {
 	if err := newRootCommand().Execute(); err != nil {
@@ -81,7 +84,10 @@ func run(cmd *cobra.Command, _ []string) error {
 		Str("name", sys.Identity.Name).
 		Msg("connected to Unleashed controller")
 
-	exp := exporter.New(cfg, client, logger)
+	exp := exporter.New(cfg, client, logger, exporter.BuildInfo{
+		Version:  version,
+		Revision: revision,
+	})
 	api := httpapi.New(exp, logger)
 
 	errCh := make(chan error, 2)
