@@ -3,8 +3,12 @@
 **rune** (*R*uckus *Un*leashed *E*xporter) polls a Ruckus Unleashed controller
 over its AJAX API and exposes Prometheus metrics.
 
-This is specifically built around the target firmware of **200.15.6.212.27**.
-Other versions will fail at startup unless `allow_other_versions` is set.
+This is specifically built around the target firmware of **200.15.6.212.27**
+because of my undeterred love for EoL'd enterprise gear eBay deals. Other
+versions will fail at startup unless `allow_other_versions` is set so you
+acknowledge that here be dragons.
+
+<img width="1851" height="1509" alt="image" src="https://github.com/user-attachments/assets/e0790098-5498-40e6-9a04-06df6c6d9b8c" />
 
 ## Building for development
 
