@@ -49,9 +49,14 @@ CI (`.github/workflows/ci.yml`) runs **pre-commit** (PRs), **chart-lint**,
 
 ## Release notes (for maintainers)
 
-Conventional commits and cocogitto drive `.github/workflows/release.yml`. Each
-bump rewrites `charts/rune/Chart.yaml` `version` and `appVersion` to the new
-semver; leave `image.tag` empty so the chart follows `appVersion`.
+Conventional commits and cocogitto drive `.github/workflows/release.yml`. Scopes
+label domains; only product paths (`cmd/**`, `internal/**`, `Dockerfile`,
+`go.mod`, `go.sum`) can trigger a `v*` bump. Chart, CI, docs, and tooling
+commits do not release. See `AGENTS.md` for the product / ops / meta scope
+table.
+
+Each bump rewrites `charts/rune/Chart.yaml` `version` and `appVersion` to the
+new semver; leave `image.tag` empty so the chart follows `appVersion`.
 
 ```bash
 mise run release   # dry-run next version

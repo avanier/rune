@@ -18,6 +18,8 @@ pre_bump_hooks = [
 
 # Path filtering requires a monorepo package so docs-only / CI-only commits
 # do not tag. Keep package tags off so we only publish global v* tags.
+# path must be a product subdirectory: Cocogitto always matches {path}/**, so
+# path = "." would include the whole repo and defeat the allowlist.
 generate_mono_repository_global_tag = true
 generate_mono_repository_package_tags = false
 
@@ -53,14 +55,13 @@ remote = "github.com"
 owner = "avanier"
 repository = "rune"
 
-# App code and image/release tooling drive versioning.
+# Only shipped-artifact paths drive versioning (binary / image).
 [monorepo.packages.rune]
-path = "."
+path = "cmd"
 include = [
-  "cmd/**",
   "internal/**",
   "Dockerfile",
-  "mise.toml",
-  ".github/workflows/release.yml",
+  "go.mod",
+  "go.sum",
 ]
 public_api = true
