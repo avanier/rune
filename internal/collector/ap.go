@@ -23,15 +23,12 @@ func collectAPs(set *vmmetrics.Set, aps []unleashed.AP) {
 		setFloat(set, fmt.Sprintf(`ruckus_ap_rogues{%s}`, labels), ap.NumRogue)
 		setFloat(set, fmt.Sprintf(`ruckus_ap_uptime_seconds{%s}`, labels), ap.Uptime)
 		setFloat(set, fmt.Sprintf(`ruckus_ap_temperature_celsius{%s}`, labels), ap.CurrentTemperature)
-		setFloat(set, fmt.Sprintf(`ruckus_ap_memory_available_bytes{%s}`, labels), ap.MemAvail)
-		setFloat(set, fmt.Sprintf(`ruckus_ap_memory_total_bytes{%s}`, labels), ap.MemTotal)
+		setKiBAsBytes(set, fmt.Sprintf(`ruckus_ap_memory_available_bytes{%s}`, labels), ap.MemAvail)
+		setKiBAsBytes(set, fmt.Sprintf(`ruckus_ap_memory_total_bytes{%s}`, labels), ap.MemTotal)
 
 		if cpu, ok := unleashed.ParseFloat(ap.CPUUtil); ok {
-			// Controllers often report CPU as a percent 0-100.
-			if cpu > 1 {
-				cpu = cpu / 100
-			}
-			gauge(set, fmt.Sprintf(`ruckus_ap_cpu_ratio{%s}`, labels)).Set(cpu)
+			// Unleashed reports CPU as a percent 0-100.
+			gauge(set, fmt.Sprintf(`ruckus_ap_cpu_ratio{%s}`, labels)).Set(cpu / 100)
 		}
 
 		setCounter(set, fmt.Sprintf(`ruckus_ap_lan_receive_bytes_total{%s}`, labels), ap.LanStatsRxByte)

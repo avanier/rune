@@ -22,7 +22,7 @@ type API interface {
 // Collect builds a fresh metrics set for the enabled collectors.
 func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, error) {
 	set := vmmetrics.NewSet()
-	needAP := cfg.HasCollector("ap") || cfg.HasCollector("radio")
+	needAP := cfg.HasCollector("system") || cfg.HasCollector("ap") || cfg.HasCollector("radio")
 
 	var (
 		sys     unleashed.System
@@ -32,25 +32,26 @@ func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, e
 		err     error
 	)
 
-	if cfg.HasCollector("system") {
-		sys, err = api.GetSystem(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("system: %w", err)
-		}
-		collectSystem(set, sys)
-	}
-
 	if needAP {
 		aps, err = api.GetAPStats(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("ap: %w", err)
 		}
-		if cfg.HasCollector("ap") {
-			collectAPs(set, aps)
+	}
+
+	if cfg.HasCollector("system") {
+		sys, err = api.GetSystem(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("system: %w", err)
 		}
-		if cfg.HasCollector("radio") {
-			collectRadios(set, aps)
-		}
+		collectSystem(set, sys, aps)
+	}
+
+	if cfg.HasCollector("ap") {
+		collectAPs(set, aps)
+	}
+	if cfg.HasCollector("radio") {
+		collectRadios(set, aps)
 	}
 
 	if cfg.HasCollector("vap") {
@@ -88,6 +89,13 @@ func counter(set *vmmetrics.Set, name string) *vmmetrics.Counter {
 func setFloat(set *vmmetrics.Set, name string, raw string) {
 	if v, ok := unleashed.ParseFloat(raw); ok {
 		gauge(set, name).Set(v)
+	}
+}
+
+// setKiBAsBytes parses a KiB value from Unleashed and emits it as bytes.
+func setKiBAsBytes(set *vmmetrics.Set, name string, raw string) {
+	if v, ok := unleashed.ParseFloat(raw); ok {
+		gauge(set, name).Set(v * 1024)
 	}
 }
 

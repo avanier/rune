@@ -38,14 +38,19 @@ func sampleAPI() fakeAPI {
 				CPUBusy: "2", CPUTotal: "10", MaxAP: "25", MaxConnectAP: "3",
 			},
 		},
-		aps: []unleashed.AP{{
-			MAC: "8c:7a:15:3e:21:d0", DevName: "AnR650", Model: "r650", State: "1",
-			NumSta: "2", CPUUtil: "15", MemAvail: "50", MemTotal: "100",
-			LanStatsRxByte: "1000", Radios: []unleashed.Radio{{
-				RadioID: "0", RadioType: "ng", Channel: "6", Enabled: "1",
-				TotalRxBytes: "10",
-			}},
-		}},
+		aps: []unleashed.AP{
+			{
+				MAC: "8c:7a:15:3e:21:d0", DevName: "AnR650", Model: "r650", State: "1",
+				NumSta: "2", CPUUtil: "15", MemAvail: "50", MemTotal: "100",
+				LanStatsRxByte: "1000", Radios: []unleashed.Radio{{
+					RadioID: "0", RadioType: "ng", Channel: "6", Enabled: "1",
+					TotalRxBytes: "10",
+				}},
+			},
+			{
+				MAC: "8c:7a:15:3e:21:d1", DevName: "DownAP", Model: "r650", State: "0",
+			},
+		},
 		vaps: []unleashed.VAP{{
 			BSSID: "8c:7a:15:3e:21:d8", SSID: "MyWiFi", AP: "8c:7a:15:3e:21:d0",
 			VapUp: "1", NumSta: "2", RxBytes: "200",
@@ -116,5 +121,47 @@ func TestSkipsNA(t *testing.T) {
 	out := render(t, cfg, api)
 	if strings.Contains(out, "ruckus_ap_cpu_ratio") {
 		t.Fatalf("N/A cpu should be skipped:\n%s", out)
+	}
+}
+
+func TestSystemAPsConnectedVsLicense(t *testing.T) {
+	cfg := config.Config{Collectors: []string{"system"}}
+	out := render(t, cfg, sampleAPI())
+	for _, want := range []string{
+		"ruckus_system_aps_connected 1",
+		"ruckus_system_aps_connect_max 3",
+		"ruckus_system_aps_max 25",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "ruckus_ap_up{") {
+		t.Fatal("system-only scrape must not emit per-AP metrics")
+	}
+}
+
+func TestAPCPURatioPercent(t *testing.T) {
+	api := sampleAPI()
+	api.aps[0].CPUUtil = "1"
+	cfg := config.Config{Collectors: []string{"ap"}}
+	out := render(t, cfg, api)
+	if !strings.Contains(out, `ruckus_ap_cpu_ratio{mac="8c:7a:15:3e:21:d0",name="AnR650",model="r650"} 0.01`) {
+		t.Fatalf("cpu_util=1 should be ratio 0.01:\n%s", out)
+	}
+}
+
+func TestMemoryKiBAsBytes(t *testing.T) {
+	cfg := config.Config{Collectors: []string{"system", "ap"}}
+	out := render(t, cfg, sampleAPI())
+	for _, want := range []string{
+		"ruckus_system_memory_total_bytes 1024000",
+		"ruckus_system_memory_free_bytes 409600",
+		`ruckus_ap_memory_total_bytes{mac="8c:7a:15:3e:21:d0",name="AnR650",model="r650"} 102400`,
+		`ruckus_ap_memory_available_bytes{mac="8c:7a:15:3e:21:d0",name="AnR650",model="r650"} 51200`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
 	}
 }
