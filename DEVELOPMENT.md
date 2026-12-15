@@ -49,7 +49,9 @@ CI (`.github/workflows/ci.yml`) runs **pre-commit** (PRs), **chart-lint**,
 
 ## Release notes (for maintainers)
 
-Conventional commits and cocogitto drive `.github/workflows/release.yml`.
+Conventional commits and cocogitto drive `.github/workflows/release.yml`. Each
+bump rewrites `charts/rune/Chart.yaml` `version` and `appVersion` to the new
+semver; leave `image.tag` empty so the chart follows `appVersion`.
 
 ```bash
 mise run release   # dry-run next version

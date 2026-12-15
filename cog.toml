@@ -9,6 +9,13 @@ skip_ci = "[skip ci]"
 # Release notes come from `cog changelog` at publish time; do not commit CHANGELOG.md.
 disable_changelog = true
 
+# Keep Helm chart version/appVersion in lockstep with the release tag so an
+# empty values.image.tag resolves to the matching GHCR image.
+pre_bump_hooks = [
+  "sed -i 's/^version: .*/version: {{version}}/' charts/rune/Chart.yaml",
+  "sed -i 's/^appVersion: .*/appVersion: \"{{version}}\"/' charts/rune/Chart.yaml",
+]
+
 # Path filtering requires a monorepo package so docs-only / CI-only commits
 # do not tag. Keep package tags off so we only publish global v* tags.
 generate_mono_repository_global_tag = true
