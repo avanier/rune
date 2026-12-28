@@ -58,6 +58,11 @@ table.
 Each bump rewrites `charts/rune/Chart.yaml` `version` and `appVersion` to the
 new semver; leave `image.tag` empty so the chart follows `appVersion`.
 
+The version commit is pushed straight to `main`, which otherwise requires pull
+requests. The workflow uses a write-enabled deploy key for this, stored in the
+`RELEASE_DEPLOY_KEY` Actions secret; the `main` ruleset must list deploy keys as
+a bypass actor.
+
 ```bash
 mise run release   # dry-run next version
 ```
