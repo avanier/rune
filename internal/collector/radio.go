@@ -4,12 +4,16 @@ import (
 	"fmt"
 
 	vmmetrics "github.com/VictoriaMetrics/metrics"
+	"github.com/rs/zerolog"
 
 	"github.com/avanier/rune/internal/unleashed"
 )
 
-func collectRadios(set *vmmetrics.Set, aps []unleashed.AP) {
+func collectRadios(set *vmmetrics.Set, aps []unleashed.AP, logger zerolog.Logger) {
 	for _, ap := range aps {
+		warnDuplicates(logger, "radio", ap.Radios, func(r unleashed.Radio) string {
+			return radioLabels(ap, r)
+		})
 		for _, radio := range ap.Radios {
 			labels := radioLabels(ap, radio)
 

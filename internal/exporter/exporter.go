@@ -102,7 +102,7 @@ func (e *Exporter) poll(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, e.cfg.ScrapeTimeout)
 	defer cancel()
 
-	set, err := collector.Collect(ctx, e.cfg, e.api)
+	set, err := collector.Collect(ctx, e.cfg, e.api, e.logger)
 	elapsed := time.Since(start).Seconds()
 	e.scrapeSeconds.Update(elapsed)
 

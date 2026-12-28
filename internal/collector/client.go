@@ -4,11 +4,13 @@ import (
 	"fmt"
 
 	vmmetrics "github.com/VictoriaMetrics/metrics"
+	"github.com/rs/zerolog"
 
 	"github.com/avanier/rune/internal/unleashed"
 )
 
-func collectClients(set *vmmetrics.Set, clients []unleashed.Station) {
+func collectClients(set *vmmetrics.Set, clients []unleashed.Station, logger zerolog.Logger) {
+	warnDuplicates(logger, "client", clients, clientLabels)
 	for _, c := range clients {
 		labels := clientLabels(c)
 

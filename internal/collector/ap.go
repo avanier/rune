@@ -5,11 +5,13 @@ import (
 	"strings"
 
 	vmmetrics "github.com/VictoriaMetrics/metrics"
+	"github.com/rs/zerolog"
 
 	"github.com/avanier/rune/internal/unleashed"
 )
 
-func collectAPs(set *vmmetrics.Set, aps []unleashed.AP) {
+func collectAPs(set *vmmetrics.Set, aps []unleashed.AP, logger zerolog.Logger) {
+	warnDuplicates(logger, "ap", aps, apLabels)
 	for _, ap := range aps {
 		labels := apLabels(ap)
 

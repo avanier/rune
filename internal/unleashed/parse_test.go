@@ -43,3 +43,23 @@ func TestParseBoolish(t *testing.T) {
 		t.Fatalf("0: got %v %v", v, ok)
 	}
 }
+
+func TestParseVAPsKeepsUnmappedAttributes(t *testing.T) {
+	const payload = `<ajax-response><apstamgr-stat>` +
+		`<vap bssid="8c:7a:15:3e:21:d8" ssid="MyWiFi" vap-id="1" state="run"/>` +
+		`<vap bssid="8c:7a:15:3e:21:d8" ssid="MyWiFi" vap-id="2"/>` +
+		`</apstamgr-stat></ajax-response>`
+	vaps, err := parseStamgrVAPs([]byte(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vaps) != 2 {
+		t.Fatalf("vaps=%+v", vaps)
+	}
+	if got := vaps[0].Extra; len(got) != 2 || got["vap-id"] != "1" || got["state"] != "run" {
+		t.Fatalf("first extra=%v", got)
+	}
+	if got := vaps[1].Extra; len(got) != 1 || got["vap-id"] != "2" {
+		t.Fatalf("second extra=%v", got)
+	}
+}
