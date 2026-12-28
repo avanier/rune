@@ -1,0 +1,92 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    "security:gomodIndirectSecurityUpdates",
+    ":enablePreCommit"
+  ],
+  "semanticCommits": "enabled",
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "separateMinorPatch": true,
+  "platformAutomerge": false,
+  "platformCommit": "disabled",
+  "automergeStrategy": "squash",
+  "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "automerge": true,
+    "labels": ["security"]
+  },
+  "packageRules": [
+    {
+      "description": "Give major versions longer to settle",
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "Merge patch updates once checks pass",
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "Group patch updates from the same dependency file",
+      "matchUpdateTypes": ["patch"],
+      "groupName": "{{packageFile}} patches"
+    },
+    {
+      "description": "Keep GitHub Action patches together across workflow files",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "GitHub Actions patches"
+    },
+    {
+      "description": "Go modules ship in the image, so their updates must trigger a release",
+      "matchManagers": ["gomod"],
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Move Go in go.mod, mise.toml and the Dockerfile together",
+      "matchDepNames": ["go", "golang"],
+      "groupName": "go toolchain",
+      "rangeStrategy": "bump",
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Go patch releases are mostly security fixes, and Renovate can't tell that the versions in mise.toml and the Dockerfile are vulnerable, so don't wait",
+      "matchDepNames": ["go", "golang"],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "goimports is part of x/tools, and only the parent module has release dates",
+      "matchDepNames": ["go:golang.org/x/tools/cmd/goimports"],
+      "overridePackageName": "golang.org/x/tools"
+    },
+    {
+      "description": "govulncheck is part of x/vuln, and only the parent module has release dates",
+      "matchDepNames": ["go:golang.org/x/vuln/cmd/govulncheck"],
+      "overridePackageName": "golang.org/x/vuln"
+    },
+    {
+      "description": "ghcr.io has no release dates, so look Renovate up on GitHub, where its age can be checked",
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "renovatebot/renovate"
+    },
+    {
+      "description": "Renovate releases many times a week; once a month is enough",
+      "matchPackageNames": [
+        "ghcr.io/renovatebot/renovate",
+        "renovatebot/renovate",
+        "renovatebot/github-action"
+      ],
+      "groupName": "renovate",
+      "schedule": ["* * 1 * *"]
+    }
+  ]
+}
