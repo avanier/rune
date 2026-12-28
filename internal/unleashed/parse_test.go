@@ -44,6 +44,19 @@ func TestParseBoolish(t *testing.T) {
 	}
 }
 
+func TestParseVAPNumIntervalStats(t *testing.T) {
+	const payload = `<ajax-response><apstamgr-stat>` +
+		`<vap bssid="8c:7a:15:3e:21:d8" ssid="MyWiFi" num-interval-stats="1"/>` +
+		`</apstamgr-stat></ajax-response>`
+	vaps, err := parseStamgrVAPs([]byte(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vaps) != 1 || vaps[0].NumIntervalStats != "1" {
+		t.Fatalf("vaps=%+v", vaps)
+	}
+}
+
 func TestParseVAPsKeepsUnmappedAttributes(t *testing.T) {
 	const payload = `<ajax-response><apstamgr-stat>` +
 		`<vap bssid="8c:7a:15:3e:21:d8" ssid="MyWiFi" vap-id="1" state="run"/>` +

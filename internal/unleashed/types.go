@@ -130,6 +130,9 @@ type VAP struct {
 	RxErrors           string `xml:"rx-errors,attr"`
 	TxDropPkt          string `xml:"tx-drop-pkt,attr"`
 	RxDropPkt          string `xml:"rx-drop-pkt,attr"`
+	// NumIntervalStats is "0" on live records. The controller can also return a
+	// stale record with frozen counters for the same VAP, marked non-zero.
+	NumIntervalStats string `xml:"num-interval-stats,attr"`
 	// Extra holds attributes not mapped above, for diagnostics.
 	Extra ExtraAttrs `xml:",any,attr"`
 }
