@@ -10,6 +10,7 @@ import (
 )
 
 func collectVAPs(set *vmmetrics.Set, vaps []unleashed.VAP, logger zerolog.Logger) {
+	vaps = dropStaleVAPs(vaps, logger)
 	warnDuplicates(logger, "vap", vaps, vapLabels)
 	for _, vap := range vaps {
 		labels := vapLabels(vap)
@@ -22,6 +23,35 @@ func collectVAPs(set *vmmetrics.Set, vaps []unleashed.VAP, logger zerolog.Logger
 		setFloat(set, fmt.Sprintf(`ruckus_vap_receive_drops{%s}`, labels), vap.RxDropPkt)
 		setFloat(set, fmt.Sprintf(`ruckus_vap_transmit_drops{%s}`, labels), vap.TxDropPkt)
 	}
+}
+
+// dropStaleVAPs removes stale records that share a label set with a live one.
+// A stale record without a live counterpart is kept, so its VAP stays visible.
+func dropStaleVAPs(vaps []unleashed.VAP, logger zerolog.Logger) []unleashed.VAP {
+	live := make(map[string]bool, len(vaps))
+	for _, vap := range vaps {
+		if !isStaleVAP(vap) {
+			live[vapLabels(vap)] = true
+		}
+	}
+	kept := make([]unleashed.VAP, 0, len(vaps))
+	for _, vap := range vaps {
+		labels := vapLabels(vap)
+		if isStaleVAP(vap) && live[labels] {
+			logger.Debug().
+				Str("collector", "vap").
+				Str("labels", labels).
+				Str("num_interval_stats", vap.NumIntervalStats).
+				Msg("dropped stale record in favor of live one")
+			continue
+		}
+		kept = append(kept, vap)
+	}
+	return kept
+}
+
+func isStaleVAP(vap unleashed.VAP) bool {
+	return vap.NumIntervalStats != "" && vap.NumIntervalStats != "0"
 }
 
 func vapLabels(vap unleashed.VAP) string {

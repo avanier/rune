@@ -238,6 +238,59 @@ func TestDuplicateRecordsDoNotPanic(t *testing.T) {
 	}
 }
 
+func TestStaleVAPRecords(t *testing.T) {
+	live := sampleAPI().vaps[0]
+	live.NumIntervalStats = "0"
+	live.NumSta = "3"
+	live.RxBytes = "2000"
+	stale := live
+	stale.NumIntervalStats = "1"
+	stale.NumSta = "0"
+	stale.RxBytes = "100"
+
+	for _, tc := range []struct {
+		name    string
+		vaps    []unleashed.VAP
+		clients string
+		rxBytes string
+		warns   bool
+	}{
+		{"stale last", []unleashed.VAP{live, stale}, "3", "2000", false},
+		{"stale first", []unleashed.VAP{stale, live}, "3", "2000", false},
+		{"stale only", []unleashed.VAP{stale}, "0", "100", false},
+		{"several live", []unleashed.VAP{live, live, stale}, "3", "2000", true},
+		{"several stale", []unleashed.VAP{stale, stale}, "0", "100", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := sampleAPI()
+			api.vaps = tc.vaps
+
+			var logs bytes.Buffer
+			logger := zerolog.New(&logs).Level(zerolog.InfoLevel)
+			cfg := config.Config{Collectors: []string{"vap"}}
+			set, err := Collect(context.Background(), cfg, api, logger)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out strings.Builder
+			set.WritePrometheus(&out)
+
+			labels := vapLabels(live)
+			for _, want := range []string{
+				"ruckus_vap_clients{" + labels + "} " + tc.clients + "\n",
+				"ruckus_vap_receive_bytes_total{" + labels + "} " + tc.rxBytes + "\n",
+			} {
+				if strings.Count(out.String(), want) != 1 {
+					t.Fatalf("want exactly one %q in:\n%s", want, out.String())
+				}
+			}
+			if warned := logs.Len() != 0; warned != tc.warns {
+				t.Fatalf("warned=%v, want %v: %s", warned, tc.warns, logs.String())
+			}
+		})
+	}
+}
+
 func TestNoDuplicateWarningForUniqueRecords(t *testing.T) {
 	var logs bytes.Buffer
 	cfg := config.Config{Collectors: config.DefaultCollectors}
