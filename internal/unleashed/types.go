@@ -130,6 +130,20 @@ type VAP struct {
 	RxErrors           string `xml:"rx-errors,attr"`
 	TxDropPkt          string `xml:"tx-drop-pkt,attr"`
 	RxDropPkt          string `xml:"rx-drop-pkt,attr"`
+	// Extra holds attributes not mapped above, for diagnostics.
+	Extra ExtraAttrs `xml:",any,attr"`
+}
+
+// ExtraAttrs collects XML attributes that have no dedicated struct field.
+type ExtraAttrs map[string]string
+
+// UnmarshalXMLAttr implements xml.UnmarshalerAttr; it is called once per attribute.
+func (e *ExtraAttrs) UnmarshalXMLAttr(attr xml.Attr) error {
+	if *e == nil {
+		*e = make(ExtraAttrs)
+	}
+	(*e)[attr.Name.Local] = attr.Value
+	return nil
 }
 
 // Station is an associated client statistics record.

@@ -1,9 +1,13 @@
 package collector
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/rs/zerolog"
 
 	"github.com/avanier/rune/internal/config"
 	"github.com/avanier/rune/internal/unleashed"
@@ -64,7 +68,7 @@ func sampleAPI() fakeAPI {
 
 func render(t *testing.T, cfg config.Config, api API) string {
 	t.Helper()
-	set, err := Collect(context.Background(), cfg, api)
+	set, err := Collect(context.Background(), cfg, api, zerolog.Nop())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,5 +167,84 @@ func TestMemoryKiBAsBytes(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in:\n%s", want, out)
 		}
+	}
+}
+
+func TestDuplicateRecordsDoNotPanic(t *testing.T) {
+	api := sampleAPI()
+	api.aps[0].Radios = append(api.aps[0].Radios, api.aps[0].Radios[0])
+	api.aps = append(api.aps, api.aps[0])
+	api.clients = append(api.clients, api.clients[0])
+	dup := api.vaps[0]
+	api.vaps[0].Extra = unleashed.ExtraAttrs{"vap-id": "1"}
+	dup.NumSta = "5"
+	dup.RxBytes = "900"
+	dup.Extra = unleashed.ExtraAttrs{"vap-id": "2"}
+	api.vaps = append(api.vaps, dup)
+
+	var logs bytes.Buffer
+	cfg := config.Config{Collectors: config.DefaultCollectors}
+	set, err := Collect(context.Background(), cfg, api, zerolog.New(&logs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	set.WritePrometheus(&out)
+
+	const labels = `bssid="8c:7a:15:3e:21:d8",ap="8c:7a:15:3e:21:d0",ssid="MyWiFi",radio=""`
+	for _, want := range []string{
+		"ruckus_vap_clients{" + labels + "} 5",
+		"ruckus_vap_receive_bytes_total{" + labels + "} 900",
+	} {
+		if strings.Count(out.String(), want) != 1 {
+			t.Fatalf("want exactly one %q in:\n%s", want, out.String())
+		}
+	}
+
+	warned := map[string]bool{}
+	dec := json.NewDecoder(&logs)
+	for dec.More() {
+		var entry struct {
+			Level     string
+			Collector string
+			Labels    string
+			Count     int
+			Records   []map[string]any
+		}
+		if err := dec.Decode(&entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Level != "warn" || entry.Count != 2 || len(entry.Records) != 2 {
+			t.Fatalf("unexpected log entry: %+v", entry)
+		}
+		warned[entry.Collector] = true
+		if entry.Collector != "vap" {
+			continue
+		}
+		if entry.Labels != labels {
+			t.Fatalf("labels=%q", entry.Labels)
+		}
+		for i, id := range []string{"1", "2"} {
+			extra, ok := entry.Records[i]["Extra"].(map[string]any)
+			if !ok || extra["vap-id"] != id {
+				t.Fatalf("record %d missing vap-id %s: %+v", i, id, entry.Records[i])
+			}
+		}
+	}
+	for _, name := range []string{"ap", "radio", "vap", "client"} {
+		if !warned[name] {
+			t.Fatalf("no duplicate warning for %s", name)
+		}
+	}
+}
+
+func TestNoDuplicateWarningForUniqueRecords(t *testing.T) {
+	var logs bytes.Buffer
+	cfg := config.Config{Collectors: config.DefaultCollectors}
+	if _, err := Collect(context.Background(), cfg, sampleAPI(), zerolog.New(&logs)); err != nil {
+		t.Fatal(err)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("unexpected logs: %s", logs.String())
 	}
 }

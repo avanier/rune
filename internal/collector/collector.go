@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	vmmetrics "github.com/VictoriaMetrics/metrics"
+	"github.com/rs/zerolog"
 
 	"github.com/avanier/rune/internal/config"
 	"github.com/avanier/rune/internal/unleashed"
@@ -20,7 +21,7 @@ type API interface {
 }
 
 // Collect builds a fresh metrics set for the enabled collectors.
-func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, error) {
+func Collect(ctx context.Context, cfg config.Config, api API, logger zerolog.Logger) (*vmmetrics.Set, error) {
 	set := vmmetrics.NewSet()
 	needAP := cfg.HasCollector("system") || cfg.HasCollector("ap") || cfg.HasCollector("radio")
 
@@ -48,10 +49,10 @@ func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, e
 	}
 
 	if cfg.HasCollector("ap") {
-		collectAPs(set, aps)
+		collectAPs(set, aps, logger)
 	}
 	if cfg.HasCollector("radio") {
-		collectRadios(set, aps)
+		collectRadios(set, aps, logger)
 	}
 
 	if cfg.HasCollector("vap") {
@@ -59,7 +60,7 @@ func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, e
 		if err != nil {
 			return nil, fmt.Errorf("vap: %w", err)
 		}
-		collectVAPs(set, vaps)
+		collectVAPs(set, vaps, logger)
 	}
 
 	if cfg.HasCollector("client") {
@@ -67,7 +68,7 @@ func Collect(ctx context.Context, cfg config.Config, api API) (*vmmetrics.Set, e
 		if err != nil {
 			return nil, fmt.Errorf("client: %w", err)
 		}
-		collectClients(set, clients)
+		collectClients(set, clients, logger)
 	}
 
 	return set, nil
@@ -78,12 +79,14 @@ func escapeLabel(v string) string {
 	return r.Replace(v)
 }
 
+// gauge and counter tolerate repeated names: the controller can return several
+// records for one label set, and NewGauge/NewCounter panic on duplicates.
 func gauge(set *vmmetrics.Set, name string) *vmmetrics.Gauge {
-	return set.NewGauge(name, nil)
+	return set.GetOrCreateGauge(name, nil)
 }
 
 func counter(set *vmmetrics.Set, name string) *vmmetrics.Counter {
-	return set.NewCounter(name)
+	return set.GetOrCreateCounter(name)
 }
 
 func setFloat(set *vmmetrics.Set, name string, raw string) {
